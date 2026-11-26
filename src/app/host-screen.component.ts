@@ -16,7 +16,9 @@ import { Subscription } from 'rxjs';
       <!-- Top Bar -->
       <div class="absolute top-0 w-full p-4 flex justify-between z-10 bg-black/20 backdrop-blur-sm">
         <div class="text-xl font-bold">TRIVIA INFRA</div>
-        <div class="text-xl bg-indigo-600 px-4 py-1 rounded-full">{{ playerCount }} Jugadores</div>
+        <div class="text-xl bg-indigo-600 px-4 py-1 rounded-full">
+          {{ playerCount }} inscritos <span class="text-indigo-200 text-base">· {{ connectedCount }} conectados</span>
+        </div>
       </div>
 
       @if (gameKind === 'questions') {
@@ -28,7 +30,7 @@ import { Subscription } from 'rxjs';
               [leaderboard]="leaderboard"
               [roundWinners]="roundWinners"
               [correctAnswerIdx]="correctAnswerIdx"
-              [timerDuration]="timerDuration"
+              [timerDuration]="questionDuration"
               (startQuestion)="startNextQuestion()"
               (nextPhase)="nextPhase()"
               (exit)="exitGame()"
@@ -41,7 +43,7 @@ import { Subscription } from 'rxjs';
               [lotteryState]="lotteryState"
               [lotteryWinners]="lotteryWinners"
               [allPlayersForLottery]="allPlayersForLottery"
-              [timerDuration]="timerDuration"
+              [timerDuration]="lotteryDuration"
               (startLottery)="startLottery()"
               (finishLottery)="finishLottery()"
               (exit)="exitGame()">
@@ -67,12 +69,14 @@ export class HostScreenComponent implements OnInit, OnDestroy {
   private router = inject(Router);
 
   playerCount = 0;
+  connectedCount = 0;
   gameId: string | null = null;
   gameKind: 'questions' | 'lottery' = 'questions';
 
   // Estado compartido
   gameState: 'WAITING' | 'QUESTION' | 'RESULT' | 'FINISHED' = 'WAITING';
-  timerDuration = 25;
+  questionDuration = 25;
+  lotteryDuration = 25;
 
   // Estado Questions
   currentQuestion: any = null;
@@ -89,17 +93,18 @@ export class HostScreenComponent implements OnInit, OnDestroy {
 
   private routeSubscription: Subscription | null = null;
   private socketSubscriptions: Subscription[] = [];
+  private stopReconnect: (() => void) | null = null;
 
   ngOnInit() {
-    console.log("aaa verrr")
+    // Si la laptop pierde la conexión, se pierden las salas: volver a inicializar
+    this.stopReconnect = this.socketService.onReconnect(() => this.initGame());
+
     // Escuchar cambios en la ruta para reiniciar el juego si cambia el ID
     this.routeSubscription = this.route.paramMap.subscribe(params => {
       const newGameId = params.get('gameId');
-      console.log("newGameId", newGameId)
       if (newGameId && newGameId !== this.gameId) {
         this.gameId = newGameId;
         this.resetState();
-        console.log("ire al setupSocketListeners")
         this.setupSocketListeners(); // Re-setup listeners for the new game
         this.initGame();
       } else if (!newGameId) {
@@ -113,6 +118,7 @@ export class HostScreenComponent implements OnInit, OnDestroy {
       this.routeSubscription.unsubscribe();
     }
     this.clearSocketSubscriptions();
+    if (this.stopReconnect) this.stopReconnect();
   }
 
   clearSocketSubscriptions() {
@@ -134,6 +140,7 @@ export class HostScreenComponent implements OnInit, OnDestroy {
     this.lotteryWinners = [];
     this.allPlayersForLottery = [];
     this.playerCount = 0;
+    this.connectedCount = 0;
   }
 
   initGame() {
@@ -148,6 +155,19 @@ export class HostScreenComponent implements OnInit, OnDestroy {
     // Escuchar Sincronización de Estado
     this.socketSubscriptions.push(
       this.socketService.fromEvent<any>('GAME_STATE_SYNC').subscribe(state => {
+        if (state.durations) {
+          this.questionDuration = state.durations.question || 25;
+          this.lotteryDuration = state.durations.lottery || 25;
+        }
+        this.playerCount = state.playerCount;
+        this.connectedCount = state.connectedCount ?? state.playerCount;
+        if (state.players && this.lotteryState === 'WAITING') {
+          this.allPlayersForLottery = state.players;
+        }
+
+        // Una re-sincronización (p. ej. tras reconexión) no debe cortar la animación del sorteo
+        if (this.lotteryState === 'RUNNING') return;
+
         this.gameState = state.status;
 
         if (state.gameSettings) {
@@ -161,7 +181,6 @@ export class HostScreenComponent implements OnInit, OnDestroy {
         }
 
         this.questionsList = state.questions || [];
-        this.playerCount = state.playerCount;
 
         if (state.currentQuestion) {
           this.currentQuestion = state.currentQuestion;
@@ -171,6 +190,7 @@ export class HostScreenComponent implements OnInit, OnDestroy {
           if (state.lastRoundResult.isLottery) {
             this.gameKind = 'lottery';
             this.lotteryWinners = state.lastRoundResult.lotteryWinners;
+            if (state.lastRoundResult.playersPool) this.allPlayersForLottery = state.lastRoundResult.playersPool;
             this.lotteryState = 'RESULT';
           } else {
             this.correctAnswerIdx = state.lastRoundResult.correctIdx;
@@ -183,6 +203,28 @@ export class HostScreenComponent implements OnInit, OnDestroy {
     // Escuchar actualizaciones
     this.socketSubscriptions.push(
       this.socketService.fromEvent<number>('PLAYERS_UPDATE').subscribe(c => this.playerCount = c)
+    );
+
+    // Lista de inscritos (solo para el host), alimenta la animación del sorteo
+    this.socketSubscriptions.push(
+      this.socketService.fromEvent<any>('PLAYERS_LIST').subscribe(list => {
+        this.playerCount = list.total;
+        this.connectedCount = list.connected;
+        if (this.lotteryState === 'WAITING') {
+          this.allPlayersForLottery = list.players || [];
+        }
+      })
+    );
+
+    this.socketSubscriptions.push(
+      this.socketService.fromEvent<any>('ADMIN_ERROR').subscribe(err => {
+        // La pantalla del host se proyecta al público: sin advertencias, solo consola
+        console.warn('[host]', err?.message);
+        // Si el sorteo falló, volver a la pantalla de inicio del sorteo
+        if (this.gameKind === 'lottery' && this.lotteryState === 'RUNNING') {
+          this.lotteryState = 'WAITING';
+        }
+      })
     );
 
     this.socketSubscriptions.push(
@@ -202,29 +244,20 @@ export class HostScreenComponent implements OnInit, OnDestroy {
 
     this.socketSubscriptions.push(
       this.socketService.fromEvent<any>('LOTTERY_RESULTS').subscribe(res => {
-
+        // La animación ya corre desde startLottery(); aquí solo guardamos el resultado
         this.lotteryWinners = res.lotteryWinners;
         if (res.playersPool) {
           this.allPlayersForLottery = res.playersPool;
         }
-        // El componente hijo iniciará la animación al recibir lotteryState='RUNNING'
-        // Pero aquí solo recibimos resultados.
-        // Debemos asegurarnos de que el estado pase a RUNNING si no lo estaba.
-        // O mejor, el componente hijo maneja la animación cuando recibe los ganadores?
-        // No, el hijo espera 'RUNNING'.
-        // Al recibir resultados, ya tenemos ganadores.
-        // La animación debe correr en el cliente.
-        // Si recibimos resultados, significa que el backend ya terminó.
-        // El frontend debe simular la espera.
-        // En startLottery() ponemos RUNNING.
-        // Aquí solo guardamos datos.
+        if (res.durationSeconds) {
+          this.lotteryDuration = res.durationSeconds;
+        }
       })
     );
 
     this.socketSubscriptions.push(
       this.socketService.fromEvent<any[]>('LEADERBOARD_UPDATE').subscribe(l => {
         this.leaderboard = l;
-        this.allPlayersForLottery = l;
       })
     );
   }

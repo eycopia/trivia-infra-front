@@ -1,5 +1,17 @@
-import { Component, Input, Output, EventEmitter, OnInit, OnDestroy } from '@angular/core';
+import { Component, Input, Output, EventEmitter, OnChanges, OnDestroy, SimpleChanges } from '@angular/core';
 import { CommonModule } from '@angular/common';
+
+interface Kernel {
+    key: string;
+    name: string;
+    avatar: string;
+    style: Record<string, string>;
+}
+
+/** Cantidad mínima de "palomitas" en pantalla (se repiten nombres si hay pocos jugadores) */
+const MIN_KERNELS = 30;
+/** Tope para no sobrecargar el navegador con muchos participantes */
+const MAX_KERNELS = 200;
 
 @Component({
     selector: 'app-host-lottery',
@@ -10,6 +22,73 @@ import { CommonModule } from '@angular/common';
             display: block;
             height: 100%;
         }
+
+        .popcorn-layer {
+            position: fixed;
+            inset: 0;
+            overflow: hidden;
+            pointer-events: none;
+            background: radial-gradient(ellipse at 50% 110%, rgba(236, 72, 153, 0.25), transparent 60%),
+                        radial-gradient(ellipse at 50% -10%, rgba(234, 179, 8, 0.15), transparent 55%);
+        }
+
+        .kernel {
+            position: absolute;
+            bottom: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.25rem;
+            transform: translate(-50%, 120%);
+            opacity: 0;
+            will-change: transform, opacity;
+            animation-name: popcorn;
+            animation-iteration-count: infinite;
+        }
+
+        .kernel-avatar {
+            font-size: var(--size, 3rem);
+            line-height: 1;
+            filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.5));
+        }
+
+        .kernel-name {
+            font-weight: 800;
+            font-size: calc(var(--size, 3rem) * 0.32);
+            white-space: nowrap;
+            color: #fff;
+            background: rgba(15, 23, 42, 0.75);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            padding: 0.1rem 0.6rem;
+            border-radius: 9999px;
+        }
+
+        /* Sube rápido (desacelera), "explota" arriba y cae acelerando */
+        @keyframes popcorn {
+            0% {
+                transform: translate(-50%, 120%) scale(0.3) rotate(0deg);
+                opacity: 0;
+                animation-timing-function: cubic-bezier(0.15, 0.85, 0.35, 1);
+            }
+            8% { opacity: 1; }
+            42% {
+                transform: translate(calc(-50% + var(--drift)), calc(-1 * var(--peak))) scale(1.25) rotate(var(--rot));
+                animation-timing-function: ease-out;
+            }
+            50% {
+                transform: translate(calc(-50% + var(--drift)), calc(-1 * var(--peak))) scale(1) rotate(var(--rot));
+                animation-timing-function: cubic-bezier(0.55, 0, 0.85, 0.35);
+            }
+            92% { opacity: 1; }
+            100% {
+                transform: translate(calc(-50% + var(--drift) * 1.8), 120%) scale(0.85) rotate(calc(var(--rot) * 2.5));
+                opacity: 0;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .kernel { animation-duration: 8s !important; }
+        }
     `],
     template: `
     @if (lotteryState === 'WAITING') {
@@ -19,8 +98,8 @@ import { CommonModule } from '@angular/common';
             </h1>
             <p class="text-2xl text-gray-400 mb-12">Esperando para iniciar...</p>
             
-            <button (click)="onStartLottery()" 
-                    class="px-12 py-4 bg-gradient-to-r from-pink-600 to-yellow-600 text-white text-2xl font-bold rounded-full hover:scale-105 transition shadow-lg shadow-pink-500/50">
+            <button (click)="onStartLottery()" [disabled]="allPlayersForLottery.length === 0"
+                    class="px-12 py-4 bg-gradient-to-r from-pink-600 to-yellow-600 text-white text-2xl font-bold rounded-full hover:scale-105 transition shadow-lg shadow-pink-500/50 disabled:opacity-40 disabled:hover:scale-100 disabled:cursor-not-allowed">
               INICIAR SORTEO 🎲
             </button>
             
@@ -31,26 +110,25 @@ import { CommonModule } from '@angular/common';
     }
 
     @if (lotteryState === 'RUNNING') {
-        <div class="h-full flex flex-col items-center justify-center relative overflow-hidden">
-            <div class="absolute inset-0 bg-[url('/assets/confetti.gif')] opacity-20"></div>
-            
-            <h2 class="text-4xl font-bold text-white mb-12 animate-pulse">Buscando ganadores...</h2>
-            
-            <!-- Ruleta Animation -->
-            <div class="w-96 h-96 rounded-full border-8 border-yellow-500 flex items-center justify-center bg-slate-800 shadow-[0_0_100px_rgba(234,179,8,0.5)] relative overflow-hidden">
-                @if (currentLotteryPlayer) {
-                    <div class="text-center animate-bounce">
-                        <div class="text-9xl mb-4">{{ currentLotteryPlayer.avatar }}</div>
-                        <div class="text-4xl font-bold text-white">{{ currentLotteryPlayer.name }}</div>
-                    </div>
-                } @else {
-                    <div class="text-6xl">🎲</div>
-                }
-            </div>
-            
-            <div class="mt-12 w-full max-w-md h-4 bg-gray-800 rounded-full overflow-hidden">
-                <div class="h-full bg-gradient-to-r from-pink-500 to-yellow-500 transition-all duration-1000 ease-linear"
-                     [style.width.%]="(timeLeft / timerDuration) * 100"></div>
+        <!-- Popcorn: nombres e íconos saltando por toda la pantalla -->
+        <div class="popcorn-layer" aria-hidden="true">
+            @for (k of kernels; track k.key) {
+                <div class="kernel" [style]="k.style">
+                    <span class="kernel-avatar">{{ k.avatar }}</span>
+                    <span class="kernel-name">{{ k.name }}</span>
+                </div>
+            }
+        </div>
+
+        <div class="h-full flex flex-col items-center justify-center relative z-20 pointer-events-none">
+            <div class="bg-slate-900/70 backdrop-blur-md border border-white/10 rounded-3xl px-12 py-8 text-center shadow-2xl">
+                <h2 class="text-5xl font-extrabold text-white mb-2 animate-pulse">Buscando ganadores...</h2>
+                <p class="text-gray-300 text-xl mb-6">{{ allPlayersForLottery.length }} participantes</p>
+                <div class="text-7xl font-black text-yellow-400 tabular-nums mb-6">{{ timeLeft }}</div>
+                <div class="w-96 max-w-full h-4 bg-gray-800 rounded-full overflow-hidden">
+                    <div class="h-full bg-gradient-to-r from-pink-500 to-yellow-500 transition-all duration-1000 ease-linear"
+                         [style.width.%]="(timeLeft / timerDuration) * 100"></div>
+                </div>
             </div>
         </div>
     }
@@ -80,7 +158,7 @@ import { CommonModule } from '@angular/common';
     }
   `
 })
-export class HostLotteryComponent implements OnInit, OnDestroy {
+export class HostLotteryComponent implements OnChanges, OnDestroy {
     @Input() lotteryState: 'WAITING' | 'RUNNING' | 'RESULT' = 'WAITING';
     @Input() lotteryWinners: any[] = [];
     @Input() allPlayersForLottery: any[] = [];
@@ -92,20 +170,22 @@ export class HostLotteryComponent implements OnInit, OnDestroy {
 
     timeLeft: number = 0;
     timerInterval: any;
-    lotteryAnimationInterval: any;
-    currentLotteryPlayer: any = null;
+    kernels: Kernel[] = [];
+    private kernelStyles = new Map<string, Record<string, string>>();
 
-
-    ngOnInit() {
-        this.timeLeft = this.timerDuration;
-        console.log("loterrr statys ", this.lotteryState)
-    }
-
-    ngOnChanges(changes: any) {
-        console.log("loterrr cambio ", this.lotteryState)
-        if (changes.lotteryState && changes.lotteryState.currentValue === 'RUNNING') {
-
-            this.startAnimation();
+    ngOnChanges(changes: SimpleChanges) {
+        if (changes['lotteryState']) {
+            if (this.lotteryState === 'RUNNING') {
+                this.kernelStyles.clear();
+                this.buildKernels();
+                this.startAnimation();
+            } else {
+                this.stopAnimation();
+                this.kernels = [];
+            }
+        } else if (changes['allPlayersForLottery'] && this.lotteryState === 'RUNNING') {
+            // Llegó la lista definitiva: actualizar sin reiniciar las palomitas existentes
+            this.buildKernels();
         }
     }
 
@@ -113,19 +193,49 @@ export class HostLotteryComponent implements OnInit, OnDestroy {
         this.stopAnimation();
     }
 
-    startAnimation() {
-        this.timeLeft = this.timerDuration;
-        this.stopAnimation();
+    private buildKernels() {
+        const pool = (this.allPlayersForLottery || []).filter(p => p && (p.name || p.avatar));
+        if (pool.length === 0) {
+            this.kernels = [];
+            return;
+        }
 
-        // Animación de ruleta
-        this.lotteryAnimationInterval = setInterval(() => {
-            if (this.allPlayersForLottery.length > 0) {
-                const randIdx = Math.floor(Math.random() * this.allPlayersForLottery.length);
-                this.currentLotteryPlayer = this.allPlayersForLottery[randIdx];
+        const count = Math.min(MAX_KERNELS, Math.max(MIN_KERNELS, pool.length));
+        const kernels: Kernel[] = [];
+        for (let i = 0; i < count; i++) {
+            const p = pool[i % pool.length];
+            const key = `${p.name}|${p.avatar}|${Math.floor(i / pool.length)}`;
+            let style = this.kernelStyles.get(key);
+            if (!style) {
+                style = this.randomStyle(count);
+                this.kernelStyles.set(key, style);
             }
-        }, 100);
+            kernels.push({ key, name: p.name, avatar: p.avatar, style });
+        }
+        this.kernels = kernels;
+    }
 
-        // Timer
+    private randomStyle(count: number): Record<string, string> {
+        const rand = (min: number, max: number) => min + Math.random() * (max - min);
+        const duration = rand(2.6, 4.6);
+        // Con muchos participantes, palomitas un poco más pequeñas
+        const size = count > 120 ? rand(1.8, 2.6) : count > 60 ? rand(2.2, 3.2) : rand(2.8, 4);
+        return {
+            left: `${rand(9, 91).toFixed(1)}vw`,
+            '--peak': `${rand(35, 92).toFixed(1)}vh`,
+            '--drift': `${rand(-6, 6).toFixed(1)}vw`,
+            '--rot': `${rand(-35, 35).toFixed(0)}deg`,
+            '--size': `${size.toFixed(2)}rem`,
+            'animation-duration': `${duration.toFixed(2)}s`,
+            // Retraso negativo: la pantalla se llena de inmediato, cada una en un punto distinto
+            'animation-delay': `${(-rand(0, duration)).toFixed(2)}s`
+        };
+    }
+
+    startAnimation() {
+        this.stopAnimation();
+        this.timeLeft = this.timerDuration;
+
         this.timerInterval = setInterval(() => {
             this.timeLeft--;
             if (this.timeLeft <= 0) {
@@ -137,7 +247,7 @@ export class HostLotteryComponent implements OnInit, OnDestroy {
 
     stopAnimation() {
         if (this.timerInterval) clearInterval(this.timerInterval);
-        if (this.lotteryAnimationInterval) clearInterval(this.lotteryAnimationInterval);
+        this.timerInterval = null;
     }
 
     onStartLottery() {

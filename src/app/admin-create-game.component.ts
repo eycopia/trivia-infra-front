@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -63,10 +63,23 @@ import { ModalComponent } from './components/modal.component';
             <p class="text-xs text-gray-400 mt-1 ml-6">
               Si está activado, jugadores que ya ganaron en otros juegos no podrán ganar de nuevo
             </p>
+            @if (avoidWinners && eligibility && eligibility.previousWinners > 0) {
+              @if (noEligible) {
+                <div class="mt-3 ml-6 p-3 rounded-lg bg-red-500/15 border border-red-500/40 text-red-300 text-sm">
+                  ⛔ Las {{ eligibility.registered }} personas registradas ya ganaron antes.
+                  Con "Sin repetir" nadie podría ganar: desactívalo para crear este juego.
+                </div>
+              } @else {
+                <div class="mt-3 ml-6 p-3 rounded-lg bg-yellow-500/15 border border-yellow-500/40 text-yellow-200 text-sm">
+                  ⚠️ {{ eligibility.previousWinners }} de {{ eligibility.registered }} personas registradas ya ganaron
+                  y no podrán ganar en este juego. {{ eligibility.eligible === 1 ? 'Queda 1 que sí puede.' : 'Quedan ' + eligibility.eligible + ' que sí pueden.' }}
+                </div>
+              }
+            }
           </div>
 
           <button (click)="createGame()" 
-                  [disabled]="!title"
+                  [disabled]="!title || (avoidWinners && noEligible)"
                   class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 rounded-lg transition disabled:opacity-50">
             Crear Juego
           </button>
@@ -83,7 +96,7 @@ import { ModalComponent } from './components/modal.component';
     </app-modal>
   `
 })
-export class AdminCreateGameComponent {
+export class AdminCreateGameComponent implements OnInit {
   private http = inject(HttpClient);
   private router = inject(Router);
 
@@ -92,6 +105,12 @@ export class AdminCreateGameComponent {
   gameKind: 'questions' | 'lottery' = 'questions';
   winners = 1;
   avoidWinners = true;
+  eligibility: { registered: number; previousWinners: number; eligible: number } | null = null;
+
+  /** Con "Sin repetir" ya no queda nadie que pueda ganar */
+  get noEligible(): boolean {
+    return !!this.eligibility && this.eligibility.registered > 0 && this.eligibility.eligible === 0;
+  }
 
   // Modal state
   showMessageModal = false;
@@ -99,8 +118,15 @@ export class AdminCreateGameComponent {
   messageText = '';
   navigateOnClose = false;
 
+  ngOnInit() {
+    this.http.get<any>(`${environment.apiUrl}/api/games/eligibility`).subscribe({
+      next: (data) => this.eligibility = data,
+      error: () => this.eligibility = null // el servidor valida igual al crear
+    });
+  }
+
   createGame() {
-    if (!this.title) return;
+    if (!this.title || (this.avoidWinners && this.noEligible)) return;
 
     this.http.post(`${environment.apiUrl}/api/games`, {
       title: this.title,
@@ -117,7 +143,7 @@ export class AdminCreateGameComponent {
       },
       error: (err) => {
         this.messageTitle = 'Error';
-        this.messageText = 'Error al crear juego: ' + err.message;
+        this.messageText = err.error?.error || ('Error al crear juego: ' + err.message);
         this.showMessageModal = true;
       }
     });

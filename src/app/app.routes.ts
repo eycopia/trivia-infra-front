@@ -8,6 +8,7 @@ import { AdminGamesComponent } from './admin-games.component';
 import { AdminCreateGameComponent } from './admin-create-game.component';
 import { AdminQuestionsComponent } from './admin-questions.component';
 import { AdminWinnersComponent } from './admin-winners.component';
+import { AdminSettingsComponent } from './admin-settings.component';
 import { AdminGuard } from './guards/admin.guard';
 
 export const routes: Routes = [
@@ -38,6 +39,11 @@ export const routes: Routes = [
     {
         path: 'admin/winners',
         component: AdminWinnersComponent,
+        canActivate: [AdminGuard]
+    },
+    {
+        path: 'admin/settings',
+        component: AdminSettingsComponent,
         canActivate: [AdminGuard]
     },
     { path: '**', redirectTo: '' }

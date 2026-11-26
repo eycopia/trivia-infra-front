@@ -3,7 +3,6 @@ import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { v4 as uuidv4 } from 'uuid';
 
 @Component({
   selector: 'app-login',
@@ -21,12 +20,12 @@ import { v4 as uuidv4 } from 'uuid';
       <div class="w-full max-w-md bg-white/10 backdrop-blur-lg border border-white/10 rounded-2xl p-6 shadow-2xl">
         <div class="mb-4">
           <label class="block text-gray-300 text-sm font-bold mb-2">Tu Nombre (Max 12) <span class="text-red-500">*</span></label>
-          <input [(ngModel)]="name" (ngModelChange)="name = $event.toLowerCase()" maxlength="12" required type="text" class="w-full bg-slate-800 text-white border border-slate-600 rounded-lg py-3 px-4 outline-none focus:border-indigo-500 transition-colors">
+          <input [(ngModel)]="name" (ngModelChange)="name = $event.toUpperCase()" maxlength="12" required type="text" autocapitalize="characters" class="uppercase w-full bg-slate-800 text-white border border-slate-600 rounded-lg py-3 px-4 outline-none focus:border-indigo-500 transition-colors">
         </div>
 
         <div class="mb-6">
           <label class="block text-gray-300 text-sm font-bold mb-2">Matrícula (Min 4) <span class="text-red-500">*</span></label>
-          <input [(ngModel)]="extra" (ngModelChange)="extra = $event.toUpperCase()" required type="text" class="w-full bg-slate-800 text-white border border-slate-600 rounded-lg py-3 px-4 outline-none focus:border-indigo-500 transition-colors">
+          <input [(ngModel)]="extra" (ngModelChange)="extra = $event.toUpperCase()" maxlength="20" required type="text" autocapitalize="characters" autocomplete="off" class="uppercase w-full bg-slate-800 text-white border border-slate-600 rounded-lg py-3 px-4 outline-none focus:border-indigo-500 transition-colors">
         </div>
 
         <label class="block text-gray-300 text-sm font-bold mb-2">Elige Avatar</label>
@@ -42,7 +41,7 @@ import { v4 as uuidv4 } from 'uuid';
         </div>
 
         <button (click)="login()"
-                [disabled]="!name || !selectedAvatar || !extra || extra.length < 4"
+                [disabled]="!isValid()"
                 class="w-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold py-4 rounded-xl shadow-lg disabled:opacity-50 hover:scale-[1.02] transition-transform">
           ¡CONTINUAR!
         </button>
@@ -63,26 +62,44 @@ export class LoginComponent implements OnInit {
     '🐎', '🐖', '🐏', '🐑', '🐕', '🐩', '🦅',
     '🐈', '🐓', '🦃', '🦜', '🦢', '🐨', '🦉'];
 
+  cleanName() {
+    return this.name.trim().replace(/\s+/g, ' ').toUpperCase();
+  }
+
+  cleanExtra() {
+    return this.extra.replace(/\s+/g, '').toUpperCase();
+  }
+
+  isValid() {
+    return !!this.cleanName() && !!this.selectedAvatar && this.cleanExtra().length >= 4;
+  }
+
   ngOnInit() {
     // Check if already logged in
-    const storedName = localStorage.getItem('player_name');
-    const storedAvatar = localStorage.getItem('player_avatar');
+    const storedName = localStorage.getItem('player_name') || '';
+    const storedExtra = (localStorage.getItem('player_extra') || '').replace(/\s+/g, '');
+    const storedAvatar = localStorage.getItem('player_avatar') || '';
 
-    if (storedName && storedAvatar) {
+    if (storedName && storedAvatar && storedExtra.length >= 4) {
       // Auto-redirect to game selection
       this.router.navigate(['/games']);
+      return;
     }
+
+    // Datos incompletos (p. ej. sin matrícula de una versión anterior): pedirlos de nuevo
+    this.name = storedName.toUpperCase();
+    this.extra = storedExtra.toUpperCase();
+    this.selectedAvatar = storedAvatar;
   }
 
   login() {
-    if (!this.name || !this.selectedAvatar || !this.extra || this.extra.length < 4) return;
+    if (!this.isValid()) return;
 
-    const playerId = uuidv4();
-
-    localStorage.setItem('player_name', this.name);
-    localStorage.setItem('player_extra', this.extra);
+    // El servidor decide la identidad (la matrícula) y confirma los datos al unirse a un juego
+    localStorage.setItem('player_name', this.cleanName());
+    localStorage.setItem('player_extra', this.cleanExtra());
     localStorage.setItem('player_avatar', this.selectedAvatar);
-    localStorage.setItem('player_id', playerId);
+    localStorage.setItem('player_id', this.cleanExtra());
 
     this.router.navigate(['/games']);
   }

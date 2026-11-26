@@ -25,6 +25,9 @@ import { ModalComponent } from './components/modal.component';
             <button (click)="goToWinners()" class="text-indigo-400 hover:text-indigo-300">
               Ver Ganadores
             </button>
+            <button (click)="goToSettings()" class="text-indigo-400 hover:text-indigo-300">
+              ⚙️ Configuración
+            </button>
           </div>
         </div>
 
@@ -258,7 +261,7 @@ export class AdminGamesComponent implements OnInit {
         this.loadGames();
       },
       error: (err) => {
-        this.showMessage('Error', 'Error al actualizar juego: ' + err.message);
+        this.showMessage('Error', err.error?.error || ('Error al actualizar juego: ' + err.message));
       }
     });
   }
@@ -303,6 +306,10 @@ export class AdminGamesComponent implements OnInit {
 
   goToWinners() {
     this.router.navigate(['/admin/winners']);
+  }
+
+  goToSettings() {
+    this.router.navigate(['/admin/settings']);
   }
 
   goHome() {
