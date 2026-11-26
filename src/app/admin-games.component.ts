@@ -11,54 +11,60 @@ import { ModalComponent } from './components/modal.component';
   standalone: true,
   imports: [CommonModule, FormsModule, ModalComponent],
   template: `
-    <div class="min-h-screen bg-slate-900 p-6 font-sans text-white">
+    <div class="app-bg grid-pattern min-h-screen p-6 text-smoke">
       <div class="max-w-6xl mx-auto">
-        <div class="flex justify-between items-center mb-6">
+        <div class="flex flex-wrap gap-4 justify-between items-center mb-6">
           <div class="flex items-center gap-4">
-            <button (click)="goHome()" class="text-gray-400 hover:text-white text-2xl">←</button>
+            <button (click)="goHome()" class="text-smoke/60 hover:text-smoke text-2xl">←</button>
             <h1 class="text-3xl font-bold">Gestión de Juegos</h1>
           </div>
-          <div class="flex gap-3">
-            <button (click)="createGame()" class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg transition">
+          <div class="flex flex-wrap gap-2">
+            <button (click)="createGame()" class="btn-primary">
               + Crear Juego
             </button>
-            <button (click)="goToWinners()" class="text-indigo-400 hover:text-indigo-300">
+            <button (click)="goToWinners()" class="btn-ghost text-sm">
               Ver Ganadores
             </button>
-            <button (click)="goToSettings()" class="text-indigo-400 hover:text-indigo-300">
+            <button (click)="goToStaff()" class="btn-ghost text-sm">
+              👥 Staff
+            </button>
+            <button (click)="goToMotivation()" class="btn-ghost text-sm">
+              💡 Motivación
+            </button>
+            <button (click)="goToSettings()" class="btn-ghost text-sm">
               ⚙️ Configuración
             </button>
           </div>
         </div>
 
         @if (loading) {
-          <div class="text-center text-gray-400">Cargando juegos...</div>
+          <div class="text-center text-smoke/60">Cargando juegos...</div>
         } @else if (games.length === 0) {
-          <div class="text-center text-gray-400">
+          <div class="text-center text-smoke/60">
             <p class="mb-4">No hay juegos creados</p>
-            <button (click)="createGame()" class="bg-indigo-600 hover:bg-indigo-500 text-white px-6 py-3 rounded-lg transition">
+            <button (click)="createGame()" class="btn-primary px-6 py-3">
               Crear Primer Juego
             </button>
           </div>
         } @else {
           <div class="grid grid-cols-1 gap-4">
             @for (game of games; track game.id) {
-              <div class="bg-slate-800 p-5 rounded-lg border border-slate-700 hover:border-slate-600 transition">
+              <div class="panel p-5 hover:border-amber/50 transition duration-300 motion-safe:animate-fade-up">
                 <div class="flex justify-between items-start">
                   <div class="flex-1">
                     <div class="flex items-center gap-3 mb-2">
                       <h3 class="text-xl font-bold">{{ game.title }}</h3>
-                      <span class="text-xs bg-indigo-500/20 px-2 py-1 rounded border border-indigo-500/30">
+                      <span class="chip bg-raspberry/15 border-raspberry/40 text-raspberry-light">
                         {{ game.game_kind === 'lottery' ? '🎲 Sorteo' : '❓ Preguntas' }}
                       </span>
-                      @if (game.avoid_winners) {
-                        <span class="text-xs bg-yellow-500/20 px-2 py-1 rounded border border-yellow-500/30" title="Evita ganadores repetidos">
+                      @if (game.avoid_winners && game.game_kind !== 'lottery') {
+                        <span class="chip bg-amber/15 border-amber/40 text-amber-light" title="Evita ganadores repetidos">
                           🚫 Sin repetir
                         </span>
                       }
                     </div>
-                    <p class="text-sm text-gray-400 mb-3">{{ game.description }}</p>
-                    <div class="flex gap-4 text-xs text-gray-500">
+                    <p class="text-sm text-smoke/60 mb-3">{{ game.description }}</p>
+                    <div class="flex gap-4 text-xs text-smoke/40">
                       @if (game.game_kind === 'questions') {
                         <span>Ganadores por pregunta: {{ game.winners }}</span>
                       } @else {
@@ -73,24 +79,24 @@ import { ModalComponent } from './components/modal.component';
                             [disabled]="game.status === 'FINISHED'"
                             [class.opacity-50]="game.status === 'FINISHED'"
                             [class.cursor-not-allowed]="game.status === 'FINISHED'"
-                            class="bg-purple-600 hover:bg-purple-500 text-white px-4 py-2 rounded text-sm transition"
+                            class="btn-amber text-sm"
                             [title]="game.status === 'FINISHED' ? 'Juego finalizado' : 'Hostear juego'">
                       {{ game.status === 'FINISHED' ? '🏁 Finalizado' : '🎮 Hostear' }}
                     </button>
                     @if (game.game_kind === 'questions') {
                       <button (click)="manageQuestions(game.id)" 
-                              class="bg-green-600 hover:bg-green-500 text-white px-4 py-2 rounded text-sm transition"
+                              class="btn text-sm text-smoke bg-answer-green hover:brightness-110"
                               title="Gestionar preguntas">
                         📝 Preguntas
                       </button>
                     }
                     <button (click)="openEditModal(game)" 
-                            class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded text-sm transition"
+                            class="btn-ghost text-sm"
                             title="Editar juego">
                       ✏️ Editar
                     </button>
                     <button (click)="confirmDelete(game.id, game.title)" 
-                            class="bg-red-600 hover:bg-red-500 text-white px-4 py-2 rounded text-sm transition"
+                            class="btn-danger text-sm"
                             title="Eliminar juego">
                       🗑️
                     </button>
@@ -110,19 +116,19 @@ import { ModalComponent } from './components/modal.component';
                [closeOnBackdrop]="false">
       <div class="space-y-4">
         <div>
-          <label class="block text-gray-300 text-sm font-bold mb-2">Título del Juego</label>
+          <label class="block text-smoke/80 text-sm font-bold mb-2">Título del Juego</label>
           <input [(ngModel)]="editForm.title" type="text" 
-                 class="w-full bg-slate-700 text-white border border-slate-600 rounded-lg py-3 px-4 outline-none">
+                 class="field">
         </div>
 
         <div>
-          <label class="block text-gray-300 text-sm font-bold mb-2">Descripción</label>
+          <label class="block text-smoke/80 text-sm font-bold mb-2">Descripción</label>
           <textarea [(ngModel)]="editForm.description" rows="3" 
-                    class="w-full bg-slate-700 text-white border border-slate-600 rounded-lg py-3 px-4 outline-none"></textarea>
+                    class="field"></textarea>
         </div>
 
         <div>
-          <label class="block text-gray-300 text-sm font-bold mb-2">Tipo de Juego</label>
+          <label class="block text-smoke/80 text-sm font-bold mb-2">Tipo de Juego</label>
           <div class="flex gap-4">
             <label class="flex items-center gap-2 cursor-pointer">
               <input type="radio" [(ngModel)]="editForm.game_kind" value="questions" class="w-4 h-4">
@@ -136,29 +142,36 @@ import { ModalComponent } from './components/modal.component';
         </div>
 
         <div>
-          <label class="block text-gray-300 text-sm font-bold mb-2">
+          <label class="block text-smoke/80 text-sm font-bold mb-2">
             {{ editForm.game_kind === 'questions' ? 'Ganadores por Pregunta' : 'Total de Ganadores' }}
           </label>
           <input [(ngModel)]="editForm.winners" type="number" min="1" 
-                 class="w-full bg-slate-700 text-white border border-slate-600 rounded-lg py-3 px-4 outline-none">
+                 class="field">
         </div>
 
         <div>
-          <label class="flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" [(ngModel)]="editForm.avoid_winners" class="w-4 h-4">
-            <span class="text-gray-300 text-sm">Evitar que ganadores previos vuelvan a ganar</span>
-          </label>
+          @if (editForm.game_kind === 'lottery') {
+            <p class="text-xs text-smoke/60 ">
+              🎲 En los sorteos siempre gana alguien del grupo con menos premios: quienes nunca han ganado tienen prioridad.
+              Si todos ya ganaron, se sortea entre los que tienen menos premios.
+            </p>
+          } @else {
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" [(ngModel)]="editForm.avoid_winners" class="w-4 h-4">
+              <span class="text-smoke/80 text-sm">Evitar que ganadores previos vuelvan a ganar</span>
+            </label>
+          }
         </div>
       </div>
 
       <div modal-footer class="flex gap-3">
         <button (click)="showEditModal = false" 
-                class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg transition">
+                class="btn-ghost">
           Cancelar
         </button>
         <button (click)="saveEdit()" 
                 [disabled]="!editForm.title"
-                class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg transition disabled:opacity-50">
+                class="btn-primary">
           Guardar Cambios
         </button>
       </div>
@@ -306,6 +319,14 @@ export class AdminGamesComponent implements OnInit {
 
   goToWinners() {
     this.router.navigate(['/admin/winners']);
+  }
+
+  goToStaff() {
+    this.router.navigate(['/admin/staff']);
+  }
+
+  goToMotivation() {
+    this.router.navigate(['/admin/motivation']);
   }
 
   goToSettings() {

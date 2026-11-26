@@ -5,19 +5,33 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { HostQuestionComponent } from './components/host-question.component';
 import { HostLotteryComponent } from './components/host-lottery.component';
 import { Subscription } from 'rxjs';
+import { adminSession } from './services/auth';
+import { MotivationService } from './services/motivation.service';
 
 @Component({
   selector: 'app-host-screen',
   standalone: true,
   imports: [CommonModule, HostQuestionComponent, HostLotteryComponent],
   template: `
-    <div class="h-screen bg-slate-900 text-white overflow-hidden relative font-sans">
+    <div class="app-bg grid-pattern h-screen h-dvh text-smoke overflow-hidden relative">
 
       <!-- Top Bar -->
-      <div class="absolute top-0 w-full p-4 flex justify-between z-10 bg-black/20 backdrop-blur-sm">
-        <div class="text-xl font-bold">TRIVIA INFRA</div>
-        <div class="text-xl bg-indigo-600 px-4 py-1 rounded-full">
-          {{ playerCount }} inscritos <span class="text-indigo-200 text-base">· {{ connectedCount }} conectados</span>
+      <div class="absolute top-0 w-full px-6 py-4 flex justify-between items-center z-10 bg-navy/60 border-b border-surface-border/60"
+           style="-webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);">
+        <div class="flex items-center gap-3">
+          <span class="w-10 h-10 rounded-xl bg-gradient-to-br from-raspberry to-amber flex items-center justify-center text-xl shadow-lg shadow-raspberry/30">🏆</span>
+          <span class="text-xl font-black tracking-wide text-gradient">TRIVIA INFRA</span>
+        </div>
+        <div class="flex items-center gap-3 text-xl bg-surface border border-surface-border px-5 py-1.5 rounded-full shadow-lg">
+          <span class="relative flex w-3 h-3">
+            <span class="absolute inset-0 rounded-full bg-raspberry motion-safe:animate-ping"></span>
+            <span class="relative w-3 h-3 rounded-full bg-raspberry"></span>
+          </span>
+          @for (c of [playerCount]; track c) {
+            <span class="font-black tabular-nums text-amber inline-block motion-safe:animate-pop-in">{{ playerCount }}</span>
+          }
+          <span>inscritos</span>
+          <span class="text-smoke/50 text-base">· {{ connectedCount }} conectados</span>
         </div>
       </div>
 
@@ -31,9 +45,11 @@ import { Subscription } from 'rxjs';
               [roundWinners]="roundWinners"
               [correctAnswerIdx]="correctAnswerIdx"
               [timerDuration]="questionDuration"
+              [canFinish]="gameState !== 'FINISHED' && currentQIndex >= questionsList.length"
               (startQuestion)="startNextQuestion()"
               (nextPhase)="nextPhase()"
               (exit)="exitGame()"
+              (finishGame)="finishGame()"
               (timeExpired)="closeQuestionManually()">
           </app-host-question>
       }
@@ -45,20 +61,11 @@ import { Subscription } from 'rxjs';
               [allPlayersForLottery]="allPlayersForLottery"
               [timerDuration]="lotteryDuration"
               (startLottery)="startLottery()"
+              [canFinish]="gameState !== 'FINISHED'"
               (finishLottery)="finishLottery()"
-              (exit)="exitGame()">
+              (exit)="exitGame()"
+              (finishGame)="finishGame()">
           </app-host-lottery>
-      }
-
-      <!-- Global Finish Button (only visible when appropriate) -->
-      @if (gameState !== 'FINISHED') {
-        <div class="absolute bottom-4 right-4 z-50">
-            @if ( (gameKind === 'questions' && currentQIndex >= questionsList.length) || (gameKind === 'lottery' && lotteryState === 'RESULT') ) {
-                <button (click)="finishGame()" class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-6 rounded-full shadow-lg transition-colors flex items-center gap-2">
-                    <span>🏁</span> Terminar Juego
-                </button>
-            }
-        </div>
       }
     </div>
   `
@@ -67,6 +74,7 @@ export class HostScreenComponent implements OnInit, OnDestroy {
   private socketService = inject(SocketService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private motivation = inject(MotivationService);
 
   playerCount = 0;
   connectedCount = 0;
@@ -96,6 +104,9 @@ export class HostScreenComponent implements OnInit, OnDestroy {
   private stopReconnect: (() => void) | null = null;
 
   ngOnInit() {
+    // Frases de motivación para el lobby proyectado
+    this.motivation.refresh();
+
     // Si la laptop pierde la conexión, se pierden las salas: volver a inicializar
     this.stopReconnect = this.socketService.onReconnect(() => this.initGame());
 
@@ -145,7 +156,7 @@ export class HostScreenComponent implements OnInit, OnDestroy {
 
   initGame() {
     if (!this.gameId) return;
-    const token = localStorage.getItem('admin_token');
+    const token = adminSession.token();
     this.socketService.emit('ADMIN_INIT_GAME', { token, gameId: this.gameId });
   }
 
@@ -210,7 +221,9 @@ export class HostScreenComponent implements OnInit, OnDestroy {
       this.socketService.fromEvent<any>('PLAYERS_LIST').subscribe(list => {
         this.playerCount = list.total;
         this.connectedCount = list.connected;
-        if (this.lotteryState === 'WAITING') {
+        // También durante la animación: quien se une tarde aparece en pantalla como los demás
+        // (es solo visual; el ganador ya se eligió al iniciar el sorteo)
+        if (this.lotteryState === 'WAITING' || this.lotteryState === 'RUNNING') {
           this.allPlayersForLottery = list.players || [];
         }
       })
@@ -267,7 +280,7 @@ export class HostScreenComponent implements OnInit, OnDestroy {
   startNextQuestion() {
     if (this.currentQIndex >= this.questionsList.length) return;
 
-    const token = localStorage.getItem('admin_token');
+    const token = adminSession.token();
     this.socketService.emit('ADMIN_START_QUESTION', {
       token,
       gameId: this.gameId,
@@ -280,7 +293,7 @@ export class HostScreenComponent implements OnInit, OnDestroy {
   }
 
   closeQuestionManually() {
-    const token = localStorage.getItem('admin_token');
+    const token = adminSession.token();
     this.socketService.emit('ADMIN_CLOSE_QUESTION', { token, gameId: this.gameId });
   }
 
@@ -291,7 +304,7 @@ export class HostScreenComponent implements OnInit, OnDestroy {
   }
 
   startLottery() {
-    const token = localStorage.getItem('admin_token');
+    const token = adminSession.token();
     this.socketService.emit('ADMIN_START_LOTTERY', { token, gameId: this.gameId });
     this.lotteryState = 'RUNNING';
   }
@@ -304,7 +317,7 @@ export class HostScreenComponent implements OnInit, OnDestroy {
   finishGame() {
     if (!confirm('¿Estás seguro de terminar el juego? Los jugadores verán sus resultados finales.')) return;
 
-    const token = localStorage.getItem('admin_token');
+    const token = adminSession.token();
     this.socketService.emit('ADMIN_FINISH_GAME', { token, gameId: this.gameId });
     this.router.navigate(['/admin/games']);
   }

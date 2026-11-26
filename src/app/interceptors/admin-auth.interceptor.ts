@@ -1,19 +1,19 @@
 import { HttpInterceptorFn } from '@angular/common/http';
+import { adminSession, staffSession } from '../services/auth';
 
+/**
+ * Agrega la autorización a las peticiones a la API:
+ * - Administrador: su token (válido mientras la pestaña siga abierta).
+ * - Staff: `Staff <token>` (solo sirve para la lista de ganadores).
+ */
 export const adminAuthInterceptor: HttpInterceptorFn = (req, next) => {
-    console.log("interceptor", req.url)
-    // Solo agregar token si es una petición a la API y el usuario es admin
     if (req.url.includes('/api/')) {
-        const adminToken = localStorage.getItem('admin_token');
+        const adminToken = adminSession.token();
+        const staffToken = adminToken ? null : staffSession.token();
+        const authorization = adminToken || (staffToken ? `Staff ${staffToken}` : null);
 
-        if (adminToken) {
-            // Clonar la petición y agregar el header de autorización
-            const clonedReq = req.clone({
-                setHeaders: {
-                    Authorization: adminToken
-                }
-            });
-            return next(clonedReq);
+        if (authorization) {
+            return next(req.clone({ setHeaders: { Authorization: authorization } }));
         }
     }
 

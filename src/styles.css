@@ -2,7 +2,196 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Estilo global oscuro para ahorrar batería y verse pro */
-body { background-color: #0f172a; color: white; font-family: sans-serif; }
-.btn-push { transition: transform 0.1s; }
-.btn-push:active { transform: scale(0.95); }
+/* ============================================================
+   Base
+   ============================================================ */
+@layer base {
+  html {
+    background-color: #0B132B;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-navy text-smoke font-sans antialiased;
+    min-height: 100vh;
+    min-height: 100dvh;
+    /* Evita el destello gris al tocar en iOS */
+    -webkit-tap-highlight-color: transparent;
+  }
+  ::selection {
+    background: rgba(243, 156, 18, 0.4);
+  }
+  /* Inputs ≥16px: iOS no hace zoom al enfocarlos */
+  input, textarea, select {
+    font-size: max(16px, 1em);
+  }
+}
+
+/* ============================================================
+   Componentes reutilizables
+   ============================================================ */
+@layer components {
+  /* Fondo animado (orbes de color que se mueven muy lento) */
+  .app-bg {
+    @apply relative isolate bg-navy;
+  }
+  .app-bg::before,
+  .app-bg::after {
+    content: '';
+    position: fixed;
+    z-index: -1;
+    width: 60vmax;
+    height: 60vmax;
+    border-radius: 9999px;
+    filter: blur(80px);
+    opacity: 0.22;
+    pointer-events: none;
+  }
+  .app-bg::before {
+    top: -25vmax;
+    left: -20vmax;
+    background: radial-gradient(circle, #E5383B 0%, transparent 65%);
+  }
+  .app-bg::after {
+    bottom: -28vmax;
+    right: -22vmax;
+    background: radial-gradient(circle, #F39C12 0%, transparent 65%);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .app-bg::before { animation: drift 24s ease-in-out infinite; }
+    .app-bg::after { animation: drift 28s ease-in-out infinite reverse; }
+  }
+
+  /* Rejilla sutil para un look "tablero de juego" */
+  .grid-pattern {
+    background-image:
+      linear-gradient(rgba(245, 243, 244, 0.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(245, 243, 244, 0.035) 1px, transparent 1px);
+    background-size: 44px 44px;
+  }
+
+  /* Sin backdrop-filter: es casi opaco y el desenfoque es costoso en iPhones antiguos */
+  .panel {
+    @apply bg-surface/90 border border-surface-border rounded-2xl shadow-xl shadow-black/30;
+  }
+
+  .field {
+    @apply w-full bg-navy/70 text-smoke border border-surface-border rounded-xl py-3 px-4 outline-none
+           transition duration-200 placeholder:text-smoke/30
+           focus:border-amber focus:ring-2 focus:ring-amber/30;
+  }
+
+  .label {
+    @apply block text-smoke/70 text-sm font-semibold mb-2;
+  }
+
+  .btn {
+    @apply relative inline-flex items-center justify-center gap-2 font-bold rounded-xl px-4 py-2
+           transition duration-200 select-none
+           active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100;
+  }
+  .btn-primary {
+    @apply btn text-smoke bg-gradient-to-r from-raspberry to-raspberry-light
+           shadow-lg shadow-raspberry/30 hover:shadow-raspberry/50 hover:brightness-110;
+  }
+  .btn-amber {
+    @apply btn text-navy bg-gradient-to-r from-amber to-amber-light
+           shadow-lg shadow-amber/30 hover:shadow-amber/50 hover:brightness-105;
+  }
+  .btn-ghost {
+    @apply btn text-smoke/80 bg-smoke/5 border border-smoke/10 hover:bg-smoke/10 hover:text-smoke;
+  }
+  .btn-danger {
+    @apply btn text-smoke bg-raspberry/15 border border-raspberry/40 hover:bg-raspberry/30;
+  }
+
+  /* Brillo que cruza un botón (call to action) */
+  .shine {
+    @apply overflow-hidden;
+  }
+  .shine::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    width: 40%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+    transform: translateX(-120%) skewX(-20deg);
+    pointer-events: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .shine:not(:disabled)::after { animation: shine 3.2s ease-in-out infinite; }
+  }
+
+  /* Texto con degradado animado frambuesa → ámbar */
+  .text-gradient {
+    background-image: linear-gradient(90deg, #E5383B, #F39C12, #F5F3F4, #F39C12, #E5383B);
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .text-gradient { animation: shimmer 6s linear infinite; }
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full border;
+  }
+
+  /* Botón de respuesta estilo "tecla" 3D */
+  .answer-btn {
+    @apply relative flex items-center justify-start p-4 rounded-2xl text-left
+           transition-transform duration-100 active:translate-y-1;
+  }
+}
+
+/* ============================================================
+   Utilidades extra
+   ============================================================ */
+@layer utilities {
+  /* Retrasos para animaciones escalonadas */
+  .delay-1 { animation-delay: 60ms; }
+  .delay-2 { animation-delay: 120ms; }
+  .delay-3 { animation-delay: 180ms; }
+  .delay-4 { animation-delay: 240ms; }
+  .delay-5 { animation-delay: 300ms; }
+  .delay-6 { animation-delay: 360ms; }
+
+  .no-scrollbar { scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+
+  .safe-bottom { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+  /* Mismo espacio que py-2.5 (0.625rem) MÁS la muesca del iPhone si la hay.
+     Antes reemplazaba el padding superior por la muesca (0 sin muesca) y el
+     contenido de la barra quedaba pegado arriba. */
+  .safe-top { padding-top: calc(0.625rem + env(safe-area-inset-top)); }
+}
+
+/* ============================================================
+   Confeti (CSS puro, ligero para cientos de celulares)
+   ============================================================ */
+.confetti {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 60;
+}
+.confetti i {
+  position: absolute;
+  top: -5vh;
+  width: 10px;
+  height: 16px;
+  border-radius: 2px;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: confetti-fall var(--dur, 3.2s) cubic-bezier(0.25, 0.6, 0.4, 1) var(--delay, 0s) var(--iter, 1) both;
+}
+@keyframes confetti-fall {
+  0%   { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 1; }
+  85%  { opacity: 1; }
+  100% { transform: translate3d(var(--x, 0), 110vh, 0) rotate(var(--r, 720deg)); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .confetti { display: none; }
+}

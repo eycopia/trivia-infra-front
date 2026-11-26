@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { io, Socket } from 'socket.io-client';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { storage } from './storage';
 
 export interface JoinGamePayload {
   gameId: string;
@@ -78,6 +79,17 @@ export class SocketService {
     // Si no está conectado, el handler de 'connect' lo enviará
   }
 
+  /**
+   * Reintenta la unión (botón "Reintentar" del jugador): reconecta si hace falta.
+   */
+  retryJoin() {
+    if (!this.socket.connected) {
+      this.socket.connect(); // el handler de 'connect' reenvía la unión
+    } else if (this.lastJoin) {
+      this.emitJoin(this.lastJoin);
+    }
+  }
+
   leaveGame() {
     this.lastJoin = null;
   }
@@ -95,10 +107,7 @@ export class SocketService {
    * Limita a una inscripción por dispositivo en cada juego.
    */
   static getDeviceToken(): string {
-    let token: string | null = null;
-    try {
-      token = localStorage.getItem(DEVICE_TOKEN_KEY);
-    } catch { /* almacenamiento bloqueado */ }
+    let token: string | null = storage.get(DEVICE_TOKEN_KEY);
 
     if (!token) {
       const match = document.cookie.match(new RegExp('(?:^|; )' + DEVICE_TOKEN_KEY + '=([^;]*)'));
@@ -111,9 +120,7 @@ export class SocketService {
         : Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
     }
 
-    try {
-      localStorage.setItem(DEVICE_TOKEN_KEY, token);
-    } catch { /* almacenamiento bloqueado */ }
+    storage.set(DEVICE_TOKEN_KEY, token);
     document.cookie = `${DEVICE_TOKEN_KEY}=${encodeURIComponent(token)}; max-age=${ONE_YEAR_SECONDS}; path=/; SameSite=Lax`;
 
     return token;

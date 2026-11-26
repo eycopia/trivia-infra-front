@@ -19,6 +19,10 @@
             "polyfills": [
               "zone.js"
             ],
+            "allowedCommonJsDependencies": [
+              "qrcode",
+              "dijkstrajs"
+            ],
             "tsConfig": "tsconfig.app.json",
             "assets": [
               {

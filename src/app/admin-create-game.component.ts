@@ -11,76 +11,83 @@ import { ModalComponent } from './components/modal.component';
   standalone: true,
   imports: [CommonModule, FormsModule, ModalComponent],
   template: `
-    <div class="min-h-screen bg-slate-900 p-6 font-sans text-white">
+    <div class="app-bg grid-pattern min-h-screen p-6 text-smoke">
       <div class="max-w-2xl mx-auto">
         <div class="flex justify-between items-center mb-6">
             <div class="flex items-center gap-4">
-                <button (click)="goBack()" class="text-gray-400 hover:text-white text-2xl">←</button>
+                <button (click)="goBack()" class="text-smoke/60 hover:text-smoke text-2xl">←</button>
                 <h1 class="text-3xl font-bold">Crear Nuevo Juego</h1>
             </div>
         </div>
         
-        <div class="bg-slate-800 p-6 rounded-xl border border-slate-700">
+        <div class="panel p-6 motion-safe:animate-fade-up">
           <div class="mb-4">
-            <label class="block text-gray-300 text-sm font-bold mb-2">Título del Juego</label>
-            <input [(ngModel)]="title" type="text" class="w-full bg-slate-700 text-white border border-slate-600 rounded-lg py-3 px-4 outline-none">
+            <label class="block text-smoke/80 text-sm font-bold mb-2">Título del Juego</label>
+            <input [(ngModel)]="title" type="text" class="field">
           </div>
 
           <div class="mb-4">
-            <label class="block text-gray-300 text-sm font-bold mb-2">Descripción</label>
-            <textarea [(ngModel)]="description" rows="3" class="w-full bg-slate-700 text-white border border-slate-600 rounded-lg py-3 px-4 outline-none"></textarea>
+            <label class="block text-smoke/80 text-sm font-bold mb-2">Descripción</label>
+            <textarea [(ngModel)]="description" rows="3" class="field"></textarea>
           </div>
 
           <div class="mb-4">
-            <label class="block text-gray-300 text-sm font-bold mb-2">Tipo de Juego</label>
+            <label class="block text-smoke/80 text-sm font-bold mb-2">Tipo de Juego</label>
             <div class="flex gap-4">
-              <label class="flex items-center gap-2 cursor-pointer">
-                <input type="radio" [(ngModel)]="gameKind" value="questions" class="w-4 h-4">
-                <span>❓ Preguntas y Respuestas</span>
-              </label>
               <label class="flex items-center gap-2 cursor-pointer">
                 <input type="radio" [(ngModel)]="gameKind" value="lottery" class="w-4 h-4">
                 <span>🎲 Sorteo/Lotería</span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="radio" [(ngModel)]="gameKind" value="questions" class="w-4 h-4">
+                <span>❓ Preguntas y Respuestas</span>
               </label>
             </div>
           </div>
 
           <div class="mb-4">
-            <label class="block text-gray-300 text-sm font-bold mb-2">
+            <label class="block text-smoke/80 text-sm font-bold mb-2">
                 {{ gameKind === 'questions' ? 'Ganadores por Pregunta' : 'Total de Ganadores' }}
             </label>
-            <input [(ngModel)]="winners" type="number" min="1" class="w-full bg-slate-700 text-white border border-slate-600 rounded-lg py-3 px-4 outline-none">
-            <p class="text-xs text-gray-400 mt-1">
+            <input [(ngModel)]="winners" type="number" min="1" class="field">
+            <p class="text-xs text-smoke/60 mt-1">
                 {{ gameKind === 'questions' ? 'Cuántos jugadores ganan por cada pregunta' : 'Cuántos jugadores ganarán en el sorteo' }}
             </p>
           </div>
 
           <div class="mb-6">
+            @if (gameKind === 'lottery') {
+            <p class="text-xs text-smoke/60 ">
+              🎲 En los sorteos siempre gana alguien del grupo con menos premios: quienes nunca han ganado tienen prioridad.
+              Si todos ya ganaron, se sortea entre los que tienen menos premios.
+            </p>
+            } @else {
             <label class="flex items-center gap-2 cursor-pointer">
               <input type="checkbox" [(ngModel)]="avoidWinners" class="w-4 h-4">
-              <span class="text-gray-300 text-sm">Evitar que ganadores previos vuelvan a ganar</span>
+              <span class="text-smoke/80 text-sm">Evitar que ganadores previos vuelvan a ganar</span>
             </label>
-            <p class="text-xs text-gray-400 mt-1 ml-6">
+            <p class="text-xs text-smoke/60 mt-1 ml-6">
               Si está activado, jugadores que ya ganaron en otros juegos no podrán ganar de nuevo
             </p>
             @if (avoidWinners && eligibility && eligibility.previousWinners > 0) {
               @if (noEligible) {
-                <div class="mt-3 ml-6 p-3 rounded-lg bg-red-500/15 border border-red-500/40 text-red-300 text-sm">
+                <div class="mt-3 ml-6 p-3 rounded-lg bg-raspberry/15 border border-raspberry/40 text-smoke text-sm">
                   ⛔ Las {{ eligibility.registered }} personas registradas ya ganaron antes.
                   Con "Sin repetir" nadie podría ganar: desactívalo para crear este juego.
                 </div>
               } @else {
-                <div class="mt-3 ml-6 p-3 rounded-lg bg-yellow-500/15 border border-yellow-500/40 text-yellow-200 text-sm">
+                <div class="mt-3 ml-6 p-3 rounded-lg bg-amber/15 border border-amber/40 text-smoke text-sm">
                   ⚠️ {{ eligibility.previousWinners }} de {{ eligibility.registered }} personas registradas ya ganaron
                   y no podrán ganar en este juego. {{ eligibility.eligible === 1 ? 'Queda 1 que sí puede.' : 'Quedan ' + eligibility.eligible + ' que sí pueden.' }}
                 </div>
               }
             }
+            }
           </div>
 
           <button (click)="createGame()" 
-                  [disabled]="!title || (avoidWinners && noEligible)"
-                  class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 rounded-lg transition disabled:opacity-50">
+                  [disabled]="!title || blockedByAvoidWinners"
+                  class="btn-primary w-full py-3">
             Crear Juego
           </button>
         </div>
@@ -102,12 +109,17 @@ export class AdminCreateGameComponent implements OnInit {
 
   title = '';
   description = '';
-  gameKind: 'questions' | 'lottery' = 'questions';
+  gameKind: 'questions' | 'lottery' = 'lottery';
   winners = 1;
   avoidWinners = true;
   eligibility: { registered: number; previousWinners: number; eligible: number } | null = null;
 
   /** Con "Sin repetir" ya no queda nadie que pueda ganar */
+  /** Solo los juegos de preguntas se bloquean: el sorteo elige entre quienes tengan menos premios */
+  get blockedByAvoidWinners(): boolean {
+    return this.avoidWinners && this.noEligible && this.gameKind === 'questions';
+  }
+
   get noEligible(): boolean {
     return !!this.eligibility && this.eligibility.registered > 0 && this.eligibility.eligible === 0;
   }
@@ -126,7 +138,7 @@ export class AdminCreateGameComponent implements OnInit {
   }
 
   createGame() {
-    if (!this.title || (this.avoidWinners && this.noEligible)) return;
+    if (!this.title || this.blockedByAvoidWinners) return;
 
     this.http.post(`${environment.apiUrl}/api/games`, {
       title: this.title,

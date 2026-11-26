@@ -11,16 +11,16 @@ export type ModalType = 'alert' | 'confirm' | 'custom';
     @if (isOpen) {
       <div class="fixed inset-0 z-50 flex items-center justify-center p-4 animate-fadeIn">
         <!-- Backdrop -->
-        <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" (click)="onBackdropClick()"></div>
+        <div class="absolute inset-0 bg-navy/80" (click)="onBackdropClick()"></div>
         
         <!-- Modal -->
-        <div class="relative bg-slate-800 rounded-xl shadow-2xl border border-slate-700 max-w-md w-full animate-scaleIn">
+        <div class="relative bg-surface rounded-2xl shadow-2xl shadow-black/50 border border-surface-border max-w-md w-full animate-scaleIn">
           <!-- Header -->
           @if (title) {
-            <div class="px-6 py-4 border-b border-slate-700 flex justify-between items-center">
-              <h3 class="text-xl font-bold text-white">{{ title }}</h3>
+            <div class="px-6 py-4 border-b border-surface-border flex justify-between items-center">
+              <h3 class="text-xl font-bold text-smoke">{{ title }}</h3>
               @if (showCloseButton) {
-                <button (click)="onCancel()" class="text-gray-400 hover:text-white transition">
+                <button (click)="onCancel()" class="text-smoke/60 hover:text-smoke transition">
                   ✕
                 </button>
               }
@@ -30,25 +30,25 @@ export type ModalType = 'alert' | 'confirm' | 'custom';
           <!-- Body -->
           <div class="px-6 py-4">
             @if (message) {
-              <p class="text-gray-300 whitespace-pre-line">{{ message }}</p>
+              <p class="text-smoke/80 whitespace-pre-line">{{ message }}</p>
             }
             <ng-content></ng-content>
           </div>
           
           <!-- Footer -->
-          <div class="px-6 py-4 border-t border-slate-700 flex justify-end gap-3">
+          <div class="px-6 py-4 border-t border-surface-border flex justify-end gap-3">
             @if (type === 'confirm') {
               <button (click)="onCancel()" 
-                      class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg transition">
+                      class="btn-ghost">
                 {{ cancelLabel }}
               </button>
               <button (click)="onConfirm()" 
-                      class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg transition">
+                      class="btn-primary">
                 {{ confirmLabel }}
               </button>
             } @else if (type === 'alert') {
               <button (click)="onConfirm()" 
-                      class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg transition">
+                      class="btn-primary">
                 {{ confirmLabel }}
               </button>
             } @else {

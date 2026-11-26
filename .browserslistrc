@@ -1,0 +1,9 @@
+# Navegadores soportados. Incluye iPhones con iOS 15+ (sin esto el build solo
+# apuntaba a iOS 18.5+ y se omitía el prefijo -webkit- de backdrop-filter).
+last 2 Chrome versions
+last 2 Edge major versions
+last 2 Firefox versions
+Firefox ESR
+Safari >= 15
+iOS >= 15
+last 2 Android major versions

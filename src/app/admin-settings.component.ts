@@ -16,42 +16,42 @@ interface Settings {
   standalone: true,
   imports: [CommonModule, FormsModule, ModalComponent],
   template: `
-    <div class="min-h-screen bg-slate-900 p-6 font-sans text-white">
+    <div class="app-bg grid-pattern min-h-screen p-6 text-smoke">
       <div class="max-w-2xl mx-auto">
         <div class="flex items-center gap-4 mb-6">
-          <button (click)="goBack()" class="text-gray-400 hover:text-white text-2xl">←</button>
+          <button (click)="goBack()" class="text-smoke/60 hover:text-smoke text-2xl">←</button>
           <h1 class="text-3xl font-bold">Configuración</h1>
         </div>
 
         @if (loading) {
-          <div class="text-center text-gray-400">Cargando configuración...</div>
+          <div class="text-center text-smoke/60">Cargando configuración...</div>
         } @else {
-          <div class="bg-slate-800 p-6 rounded-xl border border-slate-700">
-            <p class="text-sm text-gray-400 mb-6">
+          <div class="panel p-6 motion-safe:animate-fade-up">
+            <p class="text-sm text-smoke/60 mb-6">
               Aplica a todos los juegos. Los cambios se usan la próxima vez que se hostee un juego.
             </p>
 
             <div class="mb-5">
-              <label class="block text-gray-300 text-sm font-bold mb-2">❓ Tiempo por pregunta (segundos)</label>
+              <label class="block text-smoke/80 text-sm font-bold mb-2">❓ Tiempo por pregunta (segundos)</label>
               <input [(ngModel)]="form.question_duration_seconds" type="number" min="5" max="300" step="1"
-                     class="w-full bg-slate-700 text-white border border-slate-600 rounded-lg py-3 px-4 outline-none focus:border-indigo-500">
-              <p class="text-xs text-gray-400 mt-1">Tiempo que tienen los jugadores para responder cada pregunta (5 a 300).</p>
+                     class="field">
+              <p class="text-xs text-smoke/60 mt-1">Tiempo que tienen los jugadores para responder cada pregunta (5 a 300).</p>
             </div>
 
             <div class="mb-6">
-              <label class="block text-gray-300 text-sm font-bold mb-2">🎲 Duración de la animación del sorteo (segundos)</label>
+              <label class="block text-smoke/80 text-sm font-bold mb-2">🎲 Duración de la animación del sorteo (segundos)</label>
               <input [(ngModel)]="form.lottery_duration_seconds" type="number" min="5" max="120" step="1"
-                     class="w-full bg-slate-700 text-white border border-slate-600 rounded-lg py-3 px-4 outline-none focus:border-indigo-500">
-              <p class="text-xs text-gray-400 mt-1">Tiempo de la animación antes de mostrar los ganadores (5 a 120).</p>
+                     class="field">
+              <p class="text-xs text-smoke/60 mt-1">Tiempo de la animación antes de mostrar los ganadores (5 a 120).</p>
             </div>
 
             @if (validationError()) {
-              <p class="text-red-400 text-sm mb-4">{{ validationError() }}</p>
+              <p class="text-raspberry-light text-sm mb-4">{{ validationError() }}</p>
             }
 
             <button (click)="save()"
                     [disabled]="saving || !!validationError()"
-                    class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 rounded-lg transition disabled:opacity-50">
+                    class="btn-primary w-full py-3">
               {{ saving ? 'Guardando...' : 'Guardar' }}
             </button>
           </div>
